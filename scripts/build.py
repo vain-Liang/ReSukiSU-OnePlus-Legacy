@@ -113,21 +113,21 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
         stat_path = source / "fs/stat.c"
         stat_text = stat_path.read_text(encoding="utf-8")
         if '#include "internal.h"' not in stat_text:
-            anchor = "#include <asm/unistd.h>\\n"
+            anchor = "#include <asm/unistd.h>\n"
             if anchor not in stat_text:
                 raise RuntimeError("Cannot locate fs/stat.c internal.h insertion point")
-            stat_text = stat_text.replace(anchor, anchor + '#include "internal.h"\\n', 1)
+            stat_text = stat_text.replace(anchor, anchor + '#include "internal.h"\n', 1)
             stat_path.write_text(stat_text, encoding="utf-8")
 
         read_write_path = source / "fs/read_write.c"
         read_write_text = read_write_path.read_text(encoding="utf-8")
         if "ksu_handle_vfs_read" not in read_write_text:
-            anchor = "ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)\\n{\\n\\tssize_t ret;\\n"
+            anchor = "ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)\n{\n\tssize_t ret;\n"
             hook = (
-                "\\n#ifdef CONFIG_KSU\\n"
-                "\\textern int ksu_handle_vfs_read(struct file **, char __user **, size_t *, loff_t **);\\n"
-                "\\tksu_handle_vfs_read(&file, &buf, &count, &pos);\\n"
-                "#endif\\n"
+                "\n#ifdef CONFIG_KSU\n"
+                "\textern int ksu_handle_vfs_read(struct file **, char __user **, size_t *, loff_t **);\n"
+                "\tksu_handle_vfs_read(&file, &buf, &count, &pos);\n"
+                "#endif\n"
             )
             if anchor not in read_write_text:
                 raise RuntimeError("Cannot locate vfs_read hook insertion point")
@@ -138,17 +138,17 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
         reboot_text = reboot_path.read_text(encoding="utf-8")
         if "ksu_handle_sys_reboot" not in reboot_text:
             anchor = (
-                "SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,\\n"
-                "\\t\\tvoid __user *, arg)\\n{\\n"
-                "\\tstruct pid_namespace *pid_ns = task_active_pid_ns(current);\\n"
-                "\\tchar buffer[256];\\n"
-                "\\tint ret = 0;\\n"
+                "SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,\n"
+                "\t\tvoid __user *, arg)\n{\n"
+                "\tstruct pid_namespace *pid_ns = task_active_pid_ns(current);\n"
+                "\tchar buffer[256];\n"
+                "\tint ret = 0;\n"
             )
             hook = (
-                "#ifdef CONFIG_KSU\\n"
-                "\\textern int ksu_handle_sys_reboot(int, int, unsigned int, void __user **);\\n"
-                "\\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);\\n"
-                "#endif\\n"
+                "#ifdef CONFIG_KSU\n"
+                "\textern int ksu_handle_sys_reboot(int, int, unsigned int, void __user **);\n"
+                "\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);\n"
+                "#endif\n"
             )
             if anchor not in reboot_text:
                 raise RuntimeError("Cannot locate reboot syscall hook insertion point")
