@@ -61,6 +61,10 @@ jobs:
           print("Checking and applying patches/op9rt-nova.patch", flush=True)
           subprocess.run(["git", "apply", "--check", str(patch_path)], cwd=root, check=True)
           subprocess.run(["git", "apply", str(patch_path)], cwd=root, check=True)
+          import sys
+          sys.path.insert(0, str(project / "scripts"))
+          from nova_hooks import apply as apply_nova_hooks
+          apply_nova_hooks(root)
           print("All SUSFS and Nova patches apply cleanly.", flush=True)
           PY
   compile:
