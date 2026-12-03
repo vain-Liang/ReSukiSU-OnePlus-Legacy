@@ -1,0 +1,30 @@
+name: OnePlus 9RT patch compatibility
+on:
+  push:
+    branches: [mt2110-sukisu-susfs]
+    paths:
+      - "patches/op9rt-nova.patch"
+      - ".github/workflows/patch-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  patch-check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Fetch pinned OnePlus 9RT kernel
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          profile = json.loads(pathlib.Path("devices/oneplus-9rt.json").read_text())
+          source = profile["kernel"]
+          root = pathlib.Path(".kernel-check")
+          subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+          subprocess.run(["git", "remote", "add", "origin", "https://github.com/" + source["repository"] + ".git"], cwd=root, check=True)
+          subprocess.run(["git", "fetch", "--no-tags", "--depth=1", "origin", source["commit"]], cwd=root, check=True)
+          subprocess.run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=root, check=True)
+          subprocess.run(["git", "apply", "--check", str(pathlib.Path.cwd() / "patches/op9rt-nova.patch")], cwd=root, check=True)
+          print("Nova manual-hook patch applies cleanly to the pinned OnePlus 9RT kernel.")
+          PY
