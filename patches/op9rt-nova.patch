@@ -50,7 +50,7 @@ diff --git a/fs/stat.c b/fs/stat.c
 @@ -22,1 +22,2 @@
  #include <asm/unistd.h>
 +#include "internal.h"
-@@ -223,6 +224,15 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+@@ -223,6 +224,10 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
  {
  	struct path path;
 +	struct filename *name;
