@@ -78,7 +78,7 @@ diff --git a/fs/stat.c b/fs/stat.c
 diff --git a/kernel/sys.c b/kernel/sys.c
 --- a/kernel/sys.c
 +++ b/kernel/sys.c
-@@ -630,2 +630,6 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+@@ -630,4 +630,8 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
  	int retval;
  	kuid_t kruid, keuid, ksuid;
 +#ifdef CONFIG_KSU_SUSFS
