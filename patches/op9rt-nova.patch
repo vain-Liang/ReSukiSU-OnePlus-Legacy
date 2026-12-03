@@ -47,7 +47,7 @@ diff --git a/fs/open.c b/fs/open.c
 diff --git a/fs/stat.c b/fs/stat.c
 --- a/fs/stat.c
 +++ b/fs/stat.c
-@@ -223,6 +224,10 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+@@ -170,6 +170,10 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
  {
  	struct path path;
 +	struct filename *name;
@@ -58,7 +58,7 @@ diff --git a/fs/stat.c b/fs/stat.c
 +#endif
  
  	if ((flags & ~(AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT |
-@@ -190,6 +192,15 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+@@ -187,6 +191,15 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
  
  retry:
 -	error = user_path_at(dfd, filename, lookup_flags, &path);
@@ -78,7 +78,7 @@ diff --git a/fs/stat.c b/fs/stat.c
 diff --git a/kernel/sys.c b/kernel/sys.c
 --- a/kernel/sys.c
 +++ b/kernel/sys.c
-@@ -650,6 +650,10 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+@@ -650,4 +650,8 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
  	int retval;
  	kuid_t kruid, keuid, ksuid;
 +#ifdef CONFIG_KSU_SUSFS
@@ -87,7 +87,7 @@ diff --git a/kernel/sys.c b/kernel/sys.c
 +#endif
  
  	kruid = make_kuid(ns, ruid);
-@@ -704,7 +708,11 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+@@ -704,5 +708,10 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
  	retval = security_task_fix_setuid(new, old, LSM_SETID_RES);
  	if (retval < 0)
  		goto error;
