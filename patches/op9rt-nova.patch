@@ -99,5 +99,3 @@ diff --git a/kernel/sys.c b/kernel/sys.c
 +		ksu_handle_umount(old_uid, current_uid().val);
 +#endif
 +	return retval;
- 
- 	return commit_creds(new);
