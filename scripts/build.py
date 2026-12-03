@@ -367,7 +367,7 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
         "root_solution": "SukiSU Nova" if is_nova else "ReSukiSU", "root_source": root_source, "root_source_selection": root_source_selection,
         "sukisu_nova": data.get("sukisu_nova"), "resukisu": data.get("resukisu"),
         "susfs": {"version": "v2.3.0", "reference": "engstk/op9", "core_commit": "fc8563b31786129a516311656d15e079e2909f0d"} if is_nova else None,
-        "susfs_patch_sha256": [sha256(item) for item in susfs_patch_files], "susfs_disabled_features": ["priority_uid_filter (not implemented by the pinned v2.3.0 Linux 5.4 core)"] if is_nova else [],
+        "susfs_patch_sha256": [sha256(item) for item in susfs_patch_files], "susfs_disabled_features": ["priority_uid_filter (not implemented by the pinned v2.3.0 Linux 5.4 core)", "SELinux type/AVD registration (requires the newer SUSFS registration API; not present in v2.3.0)"] if is_nova else [],
         "compat_patch_sha256": sha256(compat_patch) if compat_patch.exists() else None, "stock_abi_header_sha256": sha256(stock_abi_header) if stock_abi_header else None, "vendor_patch_sha256": sha256(vendor_patch) if vendor_patch.exists() else None, "vendor": data["vendor"], "patch_sha256": sha256(patch), "image_sha256": sha256(image), "compiler": compiler, "compiler_lock": compiler_lock, "stock_protocol": protocol, "linker": subprocess.check_output([linker, "--version"], text=True).splitlines()[0], "native_features": native_features,
         "module_trust": module_trust, "config_sha256": sha256(output / ".config"), "stock_config_supplied": stock_config, "config_translations": translations,
         "linker_lock": linker_lock, "github_actions": actions, "compile_verified": True, "device_verified": False})
