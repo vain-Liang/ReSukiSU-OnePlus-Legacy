@@ -78,20 +78,26 @@ diff --git a/fs/stat.c b/fs/stat.c
 diff --git a/kernel/sys.c b/kernel/sys.c
 --- a/kernel/sys.c
 +++ b/kernel/sys.c
-@@ -650,4 +650,7 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+@@ -650,6 +650,10 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
  	int retval;
  	kuid_t kruid, keuid, ksuid;
 +#ifdef CONFIG_KSU_SUSFS
-+	extern int ksu_handle_setresuid(uid_t, uid_t, uid_t);
++	uid_t old_uid = current_uid().val;
++	extern int ksu_handle_umount(uid_t, uid_t);
 +#endif
  
  	kruid = make_kuid(ns, ruid);
-@@ -704,5 +707,8 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+@@ -704,7 +708,11 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
  	retval = security_task_fix_setuid(new, old, LSM_SETID_RES);
  	if (retval < 0)
  		goto error;
+ 
+-	return commit_creds(new);
++	retval = commit_creds(new);
 +#ifdef CONFIG_KSU_SUSFS
-+	ksu_handle_setresuid(ruid, euid, suid);
++	if (!retval)
++		ksu_handle_umount(old_uid, current_uid().val);
 +#endif
++	return retval;
  
  	return commit_creds(new);
