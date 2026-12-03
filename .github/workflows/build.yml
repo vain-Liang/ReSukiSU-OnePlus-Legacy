@@ -72,8 +72,9 @@ jobs:
           if not selector.exists():
               raise SystemExit("Select a oneplus-* model branch, not main")
           device = json.loads(selector.read_text())["device"]
-          if device != os.environ["BRANCH"]:
-              raise SystemExit("Device selector does not match branch")
+          branch_device = {"mt2110-sukisu-susfs": "oneplus-9rt"}.get(os.environ["BRANCH"], os.environ["BRANCH"])
+          if device != branch_device:
+              raise SystemExit("Device selector does not match the selected device branch")
           with open(os.environ["GITHUB_ENV"], "a") as f:
               f.write("DEVICE=" + device + "\n")
           PY
