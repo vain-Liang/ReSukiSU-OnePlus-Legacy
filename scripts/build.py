@@ -13,6 +13,7 @@ from toolchain import configure, configure_legacy_linker
 from prepare_protocol import prepare
 from module_trust import install as install_module_trust, verify_embedded
 from project import ROOT, PATCHES, device, run, save, sha256
+from nova_hooks import apply as apply_nova_hooks
 
 def checkout(repo, commit, dest, shallow=True):
     run("git", "init", "--quiet", dest)
@@ -122,6 +123,8 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
     patch = ROOT / "patches" / (PATCHES[name] + ".patch")
     run("git", "apply", "--check", patch, cwd=source)
     run("git", "apply", patch, cwd=source)
+    if is_nova:
+        apply_nova_hooks(source)
     compat_patch = ROOT / "patches" / ("compat-" + data["platform"] + ".patch")
     if compat_patch.exists():
         run("git", "apply", "--check", compat_patch, cwd=source)
