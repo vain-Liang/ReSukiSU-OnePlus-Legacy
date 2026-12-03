@@ -41,6 +41,15 @@ jobs:
               target = root / dst
               target.parent.mkdir(parents=True, exist_ok=True)
               target.write_bytes((project / src).read_bytes())
+          for patch in [
+              "patches/susfs-v2.3.0/core-build.patch",
+              "patches/susfs-v2.3.0/kernel-5.4-fs.patch",
+              "patches/susfs-v2.3.0/kernel-5.4-mm-security.patch",
+          ]:
+              print("Checking and applying", patch, flush=True)
+              patch_path = project / patch
+              subprocess.run(["git", "apply", "--check", str(patch_path)], cwd=root, check=True)
+              subprocess.run(["git", "apply", str(patch_path)], cwd=root, check=True)
           stat_path = root / "fs/stat.c"
           stat_text = stat_path.read_text()
           if '#include "internal.h"' not in stat_text:
@@ -74,15 +83,6 @@ jobs:
               if anchor not in reboot_text:
                   raise SystemExit("Cannot locate reboot syscall hook insertion point")
               reboot_path.write_text(reboot_text.replace(anchor, anchor + hook, 1))
-          for patch in [
-              "patches/susfs-v2.3.0/core-build.patch",
-              "patches/susfs-v2.3.0/kernel-5.4-fs.patch",
-              "patches/susfs-v2.3.0/kernel-5.4-mm-security.patch",
-          ]:
-              print("Checking and applying", patch, flush=True)
-              patch_path = project / patch
-              subprocess.run(["git", "apply", "--check", str(patch_path)], cwd=root, check=True)
-              subprocess.run(["git", "apply", str(patch_path)], cwd=root, check=True)
           patch_path = project / "patches/op9rt-nova.patch"
           print("Checking and applying patches/op9rt-nova.patch", flush=True)
           subprocess.run(["git", "apply", "--check", str(patch_path)], cwd=root, check=True)
