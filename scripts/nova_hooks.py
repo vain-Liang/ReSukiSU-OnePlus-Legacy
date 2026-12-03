@@ -13,8 +13,18 @@ def apply(source):
         "\textern int ksu_handle_umount(uid_t, uid_t);\n"
         "#endif\n"
     )
-    call_anchor = "\treturn commit_creds(new);\n"
+    call_anchor = (
+        "\tretval = security_task_fix_setuid(new, old, LSM_SETID_RES);\n"
+        "\tif (retval < 0)\n"
+        "\t\tgoto error;\n"
+        "\n"
+        "\treturn commit_creds(new);\n"
+    )
     call = (
+        "\tretval = security_task_fix_setuid(new, old, LSM_SETID_RES);\n"
+        "\tif (retval < 0)\n"
+        "\t\tgoto error;\n"
+        "\n"
         "\tretval = commit_creds(new);\n"
         "#ifdef CONFIG_KSU_SUSFS\n"
         "\tif (!retval)\n"
