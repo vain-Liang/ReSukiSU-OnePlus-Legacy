@@ -463,7 +463,7 @@ diff --git a/fs/namei.c b/fs/namei.c
 diff --git a/fs/namespace.c b/fs/namespace.c
 --- a/fs/namespace.c
 +++ b/fs/namespace.c
-@@ -27,6 +27,15 @@
+@@ -27,8 +27,17 @@
  #include <linux/task_work.h>
  #include <linux/sched/task.h>
 +#ifdef CONFIG_KSU_SUSFS
