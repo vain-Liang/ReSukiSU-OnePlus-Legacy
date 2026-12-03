@@ -16,10 +16,11 @@
       "vendor/lahaina_QGKI.config"
     ]
   },
-  "resukisu": {
-    "repository": "ReSukiSU/ReSukiSU",
-    "commit": "3380d41f2043644d0ef6c0e0e91be6b229024d00",
-    "hook": "manual"
+  "sukisu_nova": {
+    "repository": "SukiSU-Nova/SukiSU-Nova",
+    "branch": "builtin",
+    "commit": "f9aa2fec23c3f4a06a935f69dc04cb85b261e7f3",
+    "hook": "builtin"
   },
   "firmware": {
     "coloros": {
