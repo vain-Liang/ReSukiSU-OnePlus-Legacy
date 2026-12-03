@@ -78,12 +78,15 @@ jobs:
               "patches/susfs-v2.3.0/core-build.patch",
               "patches/susfs-v2.3.0/kernel-5.4-fs.patch",
               "patches/susfs-v2.3.0/kernel-5.4-mm-security.patch",
-              "patches/op9rt-nova.patch",
           ]:
               print("Checking and applying", patch, flush=True)
               patch_path = project / patch
               subprocess.run(["git", "apply", "--check", str(patch_path)], cwd=root, check=True)
               subprocess.run(["git", "apply", str(patch_path)], cwd=root, check=True)
+          patch_path = project / "patches/op9rt-nova.patch"
+          print("Checking and applying patches/op9rt-nova.patch", flush=True)
+          subprocess.run(["git", "apply", "--check", str(patch_path)], cwd=root, check=True)
+          subprocess.run(["git", "apply", str(patch_path)], cwd=root, check=True)
           print("All SUSFS and Nova patches apply cleanly.", flush=True)
           PY
   compile:
