@@ -463,7 +463,7 @@ diff --git a/fs/namei.c b/fs/namei.c
 diff --git a/fs/namespace.c b/fs/namespace.c
 --- a/fs/namespace.c
 +++ b/fs/namespace.c
-@@ -30,6 +30,17 @@
+@@ -32,5 +32,16 @@
  #include <linux/shmem_fs.h>
 +#ifdef CONFIG_KSU_SUSFS
 +#include <linux/susfs_def.h>
@@ -480,7 +480,6 @@ diff --git a/fs/namespace.c b/fs/namespace.c
 +
 +#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 +
- /* Maximum number of mounts in a mount namespace */
 @@ -123,6 +134,12 @@ static int mnt_alloc_id(struct mount *mnt)
  
  static void mnt_free_id(struct mount *mnt)
@@ -1008,7 +1007,7 @@ diff --git a/fs/proc/fd.c b/fs/proc/fd.c
 +#endif // #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
 +
  static int seq_show(struct seq_file *m, void *v)
-@@ -54,11 +65,71 @@ static int seq_show(struct seq_file *m, void *v)
+@@ -54,10 +65,71 @@ static int seq_show(struct seq_file *m, void *v)
  	if (ret)
  		return ret;
  
@@ -1069,10 +1068,13 @@ diff --git a/fs/proc/fd.c b/fs/proc/fd.c
 +orig_flow:
 +#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 +
- 	seq_printf(m, "pos:\t%lli\nflags:\t0%o\nmnt_id:\t%i\nino:\t%lu\n",
- 		   (long long)file->f_pos, f_flags,
- 		   real_mount(file->f_path.mnt)->mnt_id,
- 		   file_inode(file)->i_ino);
+-\tseq_printf(m, "pos:\\t%lli\\nflags:\\t0%o\\nmnt_id:\\t%i\\n",
+-\t\t   (long long)file->f_pos, f_flags,
+-\t\t   real_mount(file->f_path.mnt)->mnt_id);
++\tseq_printf(m, "pos:\\t%lli\\nflags:\\t0%o\\nmnt_id:\\t%i\\nino:\\t%lu\\n",
++\t\t   (long long)file->f_pos, f_flags,
++\t\t   real_mount(file->f_path.mnt)->mnt_id,
++\t\t   file_inode(file)->i_ino);
  
 +#if defined(CONFIG_KSU_SUSFS_SUS_MOUNT) || defined(CONFIG_KSU_SUSFS_SUS_KSTAT)
 +bypass_orig_flow:
