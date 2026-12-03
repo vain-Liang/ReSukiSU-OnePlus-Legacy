@@ -16,7 +16,7 @@ permissions:
   contents: read
 jobs:
   patch-check:
-    if: github.event_name == 'push'
+    if: github.ref_name == 'mt2110-sukisu-susfs'
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -54,7 +54,8 @@ jobs:
           print("All SUSFS and Nova patches apply cleanly.", flush=True)
           PY
   compile:
-    if: github.event_name == 'workflow_dispatch'
+    needs: patch-check
+    if: github.event_name == 'workflow_dispatch' && (needs.patch-check.result == 'success' || needs.patch-check.result == 'skipped')
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
