@@ -23,6 +23,8 @@
     "The pinned engstk/op9 commits contain a SUSFS v2.3.0 port for Linux 5.4.302 and are used as a compatibility reference, not as a drop-in patch.",
     "The 5.4.302 changes must be reviewed and rebased against the pinned OnePlus 9RT 5.4.254 source before being enabled.",
     "The KernelSU glue commit is for KernelSU-Next, not SukiSU Nova; do not cherry-pick it into the Nova driver.",
-    "The Nova manual Hook integration remains a separate patch and must use the signatures from the pinned Nova source."
+    "The Nova manual Hook integration remains a separate patch and must use the signatures from the pinned Nova source.",
+    "SUSFS v2.3.0 reference core does not implement CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; the Nova fragment explicitly disables this optional feature.",
+    "The build path checks the enabled SUSFS feature symbols and refuses to build if the unsupported priority UID filter is enabled."
   ]
 }
