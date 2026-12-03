@@ -30,11 +30,18 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
     if os.name != "posix":
         raise RuntimeError("Build on Linux (GitHub Actions or WSL)")
     data = device(name)
-    data["resukisu"], resukisu_selection = resolve_resukisu(data["resukisu"])
-    print("Latest ReSukiSU:", data["resukisu"]["repository"], data["resukisu"]["commit"], flush=True)
+    is_nova = name == "oneplus-9rt"
+    if is_nova:
+        root_source = data["sukisu_nova"]
+        root_source_selection = {"mode": "pinned", "ref": root_source["branch"]}
+    else:
+        data["resukisu"], root_source_selection = resolve_resukisu(data["resukisu"])
+        root_source = data["resukisu"]
+    print("Root source:", root_source["repository"], root_source["commit"], flush=True)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            summary.write("Latest ReSukiSU: [" + data["resukisu"]["commit"] + "](https://github.com/" + data["resukisu"]["repository"] + "/commit/" + data["resukisu"]["commit"] + ")\n\n")
+            label = "SukiSU Nova" if is_nova else "ReSukiSU"
+            summary.write(label + ": [" + root_source["commit"] + "](https://github.com/" + root_source["repository"] + "/commit/" + root_source["commit"] + ")\\n\\n")
     firmware = data["firmware"][rom]
     compiler_lock = configure(data["platform"])
     stock_config = config is None
@@ -78,6 +85,27 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
             target.symlink_to(os.readlink(item))
         else:
             shutil.copyfile(item, target)
+    susfs_patch_files = []
+    if is_nova:
+        for relative in (
+            "fs/susfs.c",
+            "include/linux/susfs.h",
+            "include/linux/susfs_def.h",
+        ):
+            origin = ROOT / "patches" / "susfs-v2.3.0" / relative
+            destination = source / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination.exists():
+                raise RuntimeError("SUSFS destination already exists: " + str(destination))
+            shutil.copyfile(origin, destination)
+        susfs_patch_files = [
+            ROOT / "patches/susfs-v2.3.0/core-build.patch",
+            ROOT / "patches/susfs-v2.3.0/kernel-5.4-fs.patch",
+            ROOT / "patches/susfs-v2.3.0/kernel-5.4-mm-security.patch",
+        ]
+        for susfs_patch in susfs_patch_files:
+            run("git", "apply", "--check", susfs_patch, cwd=source)
+            run("git", "apply", susfs_patch, cwd=source)
     patch = ROOT / "patches" / (PATCHES[name] + ".patch")
     run("git", "apply", "--check", patch, cwd=source)
     run("git", "apply", patch, cwd=source)
@@ -85,8 +113,13 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
     if compat_patch.exists():
         run("git", "apply", "--check", compat_patch, cwd=source)
         run("git", "apply", compat_patch, cwd=source)
-    checkout(data["resukisu"]["repository"], data["resukisu"]["commit"], source / "KernelSU", False)
-    (source / "drivers/kernelsu").symlink_to("../KernelSU/kernel", target_is_directory=True)
+    if is_nova:
+        checkout(root_source["repository"], root_source["commit"], source / "SukiSU-Nova")
+        driver_link = "../SukiSU-Nova/kernel"
+    else:
+        checkout(root_source["repository"], root_source["commit"], source / "KernelSU", False)
+        driver_link = "../KernelSU/kernel"
+    (source / "drivers/kernelsu").symlink_to(driver_link, target_is_directory=True)
     for path, addition in (
         ("drivers/Makefile", "\nobj-$(CONFIG_KSU) += kernelsu/\n"),
         ("drivers/Kconfig", '\nsource "drivers/kernelsu/Kconfig"\n'),
@@ -169,7 +202,8 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
                 translations[key] = key.replace("CONFIG_OPPO_", "CONFIG_OPLUS_", 1)
                 with (output / ".config").open("a") as stream:
                     stream.write(translations[key] + "=" + value + "\n")
-    fragment = (ROOT / "configs/resukisu.config").read_text(encoding="utf-8")
+    fragment_name = "sukisu-nova.config" if is_nova else "resukisu.config"
+    fragment = (ROOT / "configs" / fragment_name).read_text(encoding="utf-8")
     with (output / ".config").open("a", encoding="utf-8") as stream:
         stream.write("\n" + fragment)
         if module_trust:
@@ -189,9 +223,24 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
                 raise RuntimeError("Kconfig changed stock option: " + new)
         if "CONFIG_TOUCHPANEL_NT_PEN_SUPPORT=y" in final_config.splitlines():
             raise RuntimeError("Unexpected non-stock stylus support enabled")
-    for required in ("CONFIG_KSU=y", "CONFIG_KSU_MANUAL_HOOK=y", "CONFIG_KALLSYMS_ALL=y", "CONFIG_MODVERSIONS=y"):
-        if required not in final_config.splitlines():
-            raise RuntimeError("Kconfig dropped required option: " + required)
+    required = ["CONFIG_KSU=y", "CONFIG_KALLSYMS_ALL=y", "CONFIG_MODVERSIONS=y"]
+    if is_nova:
+        required += [
+            "CONFIG_KSU_FEATURE_ADBROOT=y",
+            "CONFIG_KSU_SUSFS=y",
+            "CONFIG_KSU_SUSFS_SUS_PATH=y",
+            "CONFIG_KSU_SUSFS_SUS_MOUNT=y",
+            "CONFIG_KSU_SUSFS_SUS_KSTAT=y",
+            "CONFIG_KSU_SUSFS_SUS_MAP=y",
+            "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y",
+        ]
+        if "CONFIG_KSU_MANUAL_HOOK=y" in final_config.splitlines():
+            raise RuntimeError("Legacy CONFIG_KSU_MANUAL_HOOK must not be enabled for SukiSU Nova builtin")
+    else:
+        required.append("CONFIG_KSU_MANUAL_HOOK=y")
+    for option in required:
+        if option not in final_config.splitlines():
+            raise RuntimeError("Kconfig dropped required option: " + option)
     if data["platform"] == "sm8150" and diagnostics_only:
         # Use the exporting translation units: a declaration in another .i file
         # may see incomplete types and produce a different genksyms graph.
@@ -290,7 +339,11 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
             ("run_attempt", "GITHUB_RUN_ATTEMPT"), ("ref", "GITHUB_REF"),
             ("commit", "GITHUB_SHA"))}
         actions["url"] = "https://github.com/" + actions["repository"] + "/actions/runs/" + actions["run_id"]
-    save(dest / "build.json", {"device": name, "os": rom, "firmware": firmware["build_id"], "kernel_release": actual_release, "stock_kernel_release": stock_release, "kernel_release_suffix": SUFFIX, "kernel": data["kernel"], "resukisu": data["resukisu"], "resukisu_selection": resukisu_selection,
+    save(dest / "build.json", {"device": name, "os": rom, "firmware": firmware["build_id"], "kernel_release": actual_release, "stock_kernel_release": stock_release, "kernel_release_suffix": SUFFIX, "kernel": data["kernel"],
+        "root_solution": "SukiSU Nova" if is_nova else "ReSukiSU", "root_source": root_source, "root_source_selection": root_source_selection,
+        "sukisu_nova": data.get("sukisu_nova"), "resukisu": data.get("resukisu"),
+        "susfs": {"version": "v2.3.0", "reference": "engstk/op9", "core_commit": "fc8563b31786129a516311656d15e079e2909f0d"} if is_nova else None,
+        "susfs_patch_sha256": [sha256(item) for item in susfs_patch_files],
         "compat_patch_sha256": sha256(compat_patch) if compat_patch.exists() else None, "stock_abi_header_sha256": sha256(stock_abi_header) if stock_abi_header else None, "vendor_patch_sha256": sha256(vendor_patch) if vendor_patch.exists() else None, "vendor": data["vendor"], "patch_sha256": sha256(patch), "image_sha256": sha256(image), "compiler": compiler, "compiler_lock": compiler_lock, "stock_protocol": protocol, "linker": subprocess.check_output([linker, "--version"], text=True).splitlines()[0], "native_features": native_features,
         "module_trust": module_trust, "config_sha256": sha256(output / ".config"), "stock_config_supplied": stock_config, "config_translations": translations,
         "linker_lock": linker_lock, "github_actions": actions, "compile_verified": True, "device_verified": False})
