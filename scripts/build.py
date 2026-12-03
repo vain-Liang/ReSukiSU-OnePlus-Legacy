@@ -41,7 +41,7 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
             label = "SukiSU Nova" if is_nova else "ReSukiSU"
-            summary.write(label + ": [" + root_source["commit"] + "](https://github.com/" + root_source["repository"] + "/commit/" + root_source["commit"] + ")\\n\\n")
+            summary.write(label + ": [" + root_source["commit"] + "](https://github.com/" + root_source["repository"] + "/commit/" + root_source["commit"] + ")\n\n")
     firmware = data["firmware"][rom]
     compiler_lock = configure(data["platform"])
     stock_config = config is None
@@ -85,6 +85,7 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
             target.symlink_to(os.readlink(item))
         else:
             shutil.copyfile(item, target)
+    susfs_patch_files = []
     susfs_patch_files = []
     if is_nova:
         for relative in (
