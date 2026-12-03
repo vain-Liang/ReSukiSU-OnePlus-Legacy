@@ -1068,13 +1068,13 @@ diff --git a/fs/proc/fd.c b/fs/proc/fd.c
 +orig_flow:
 +#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 +
--\tseq_printf(m, "pos:\\t%lli\\nflags:\\t0%o\\nmnt_id:\\t%i\\n",
--\t\t   (long long)file->f_pos, f_flags,
--\t\t   real_mount(file->f_path.mnt)->mnt_id);
-+\tseq_printf(m, "pos:\\t%lli\\nflags:\\t0%o\\nmnt_id:\\t%i\\nino:\\t%lu\\n",
-+\t\t   (long long)file->f_pos, f_flags,
-+\t\t   real_mount(file->f_path.mnt)->mnt_id,
-+\t\t   file_inode(file)->i_ino);
+-	seq_printf(m, "pos:\t%lli\nflags:\t0%o\nmnt_id:\t%i\n",
+-		   (long long)file->f_pos, f_flags,
+-		   real_mount(file->f_path.mnt)->mnt_id);
++	seq_printf(m, "pos:\t%lli\nflags:\t0%o\nmnt_id:\t%i\nino:\t%lu\n",
++		   (long long)file->f_pos, f_flags,
++		   real_mount(file->f_path.mnt)->mnt_id,
++		   file_inode(file)->i_ino);
  
 +#if defined(CONFIG_KSU_SUSFS_SUS_MOUNT) || defined(CONFIG_KSU_SUSFS_SUS_KSTAT)
 +bypass_orig_flow:
