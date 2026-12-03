@@ -16,7 +16,8 @@ def device(name):
         raise ValueError("Unsupported device: " + name)
     data = json.loads((ROOT / "devices" / (name + ".json")).read_text(encoding="utf-8"))
     assert data["id"] == name and data["branch"] == name
-    for source in ("kernel", "resukisu", "vendor"):
+    sources = ("kernel", "sukisu_nova", "vendor") if name == "oneplus-9rt" else ("kernel", "resukisu", "vendor")
+    for source in sources:
         assert re.fullmatch(r"[0-9a-f]{40}", data[source]["commit"])
     return data
 
