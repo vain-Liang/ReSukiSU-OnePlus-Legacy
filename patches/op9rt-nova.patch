@@ -47,9 +47,6 @@ diff --git a/fs/open.c b/fs/open.c
 diff --git a/fs/stat.c b/fs/stat.c
 --- a/fs/stat.c
 +++ b/fs/stat.c
-@@ -22,1 +22,2 @@
- #include <asm/unistd.h>
-+#include "internal.h"
 @@ -223,6 +224,10 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
  {
  	struct path path;
@@ -77,35 +74,6 @@ diff --git a/fs/stat.c b/fs/stat.c
 +	putname(name);
  	if (error)
  		goto out;
- 
-diff --git a/fs/read_write.c b/fs/read_write.c
---- a/fs/read_write.c
-+++ b/fs/read_write.c
-@@ -447,6 +447,10 @@ ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
- {
- 	ssize_t ret;
- 
-+#ifdef CONFIG_KSU
-+	extern int ksu_handle_vfs_read(struct file **, char __user **, size_t *, loff_t **);
-+	ksu_handle_vfs_read(&file, &buf, &count, &pos);
-+#endif
- 	if (!(file->f_mode & FMODE_READ))
- 		return -EBADF;
- 
-diff --git a/kernel/reboot.c b/kernel/reboot.c
---- a/kernel/reboot.c
-+++ b/kernel/reboot.c
-@@ -315,7 +315,11 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
- 	struct pid_namespace *pid_ns = task_active_pid_ns(current);
- 	char buffer[256];
- 	int ret = 0;
-+#ifdef CONFIG_KSU
-+	extern int ksu_handle_sys_reboot(int, int, unsigned int, void __user **);
-+	ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
-+#endif
- 
- 	/* We only trust the superuser with the CAP_SYS_BOOT capability. */
- 	if (!ns_capable(pid_ns->user_ns, CAP_SYS_BOOT))
  
 diff --git a/kernel/sys.c b/kernel/sys.c
 --- a/kernel/sys.c
