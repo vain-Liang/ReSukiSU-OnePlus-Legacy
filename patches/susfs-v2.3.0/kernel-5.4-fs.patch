@@ -989,7 +989,7 @@ diff --git a/fs/proc/cmdline.c b/fs/proc/cmdline.c
 diff --git a/fs/proc/fd.c b/fs/proc/fd.c
 --- a/fs/proc/fd.c
 +++ b/fs/proc/fd.c
-@@ -15,6 +15,9 @@
+@@ -15,7 +15,18 @@
  #include <linux/proc_fs.h>
 +#ifdef CONFIG_KSU_SUSFS
 +#include <linux/susfs_def.h>
