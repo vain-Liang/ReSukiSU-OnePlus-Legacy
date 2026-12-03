@@ -1,0 +1,20 @@
+{
+  "name": "SukiSU Nova",
+  "repository": "SukiSU-Nova/SukiSU-Nova",
+  "ref": "builtin",
+  "commit": "f9aa2fec23c3f4a06a935f69dc04cb85b261e7f3",
+  "kernel_path": "kernel",
+  "hook_mode": "builtin",
+  "source_archive": "SukiSU-Nova-builtin.zip",
+  "source_archive_sha256": "7b5dc5f093c308a83f24a8cb9f4f7c06de5d6abac59ddc06534a3ddcc6287820",
+  "verified_files": {
+    "kernel/Kconfig": "5eb19634c4e27bd69d650487d430f800b65f5f26",
+    "kernel/feature/sucompat.h": "4bc743711eba0e56b87d4d67f7aba584b7c284a7",
+    "kernel/Makefile": "bbbcbde881f220935f7dd8ea39f1bd04b5ac09c0"
+  },
+  "notes": [
+    "The uploaded source archive matches the pinned builtin source for the verified files.",
+    "CONFIG_KSU_MANUAL_HOOK and CONFIG_KSU_TRACEPOINT_HOOK are not defined by this source.",
+    "SUSFS kernel-side files and VFS patches must be integrated separately."
+  ]
+}
