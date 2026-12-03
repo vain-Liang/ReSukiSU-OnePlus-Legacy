@@ -14,6 +14,7 @@ from prepare_protocol import prepare
 from module_trust import install as install_module_trust, verify_embedded
 from project import ROOT, PATCHES, device, run, save, sha256
 from nova_hooks import apply as apply_nova_hooks
+from nova_compat import apply as apply_nova_compat
 
 def checkout(repo, commit, dest, shallow=True):
     run("git", "init", "--quiet", dest)
@@ -131,6 +132,7 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
         run("git", "apply", compat_patch, cwd=source)
     if is_nova:
         checkout(root_source["repository"], root_source["commit"], source / "SukiSU-Nova")
+        apply_nova_compat(source / "SukiSU-Nova" / "kernel")
         driver_link = "../SukiSU-Nova/kernel"
     else:
         checkout(root_source["repository"], root_source["commit"], source / "KernelSU", False)
