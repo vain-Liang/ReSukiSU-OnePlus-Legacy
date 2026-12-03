@@ -4,6 +4,7 @@ on:
     branches: [mt2110-sukisu-susfs]
     paths:
       - "patches/op9rt-nova.patch"
+      - "patches/susfs-v2.3.0/**"
       - ".github/workflows/patch-check.yml"
   workflow_dispatch:
 permissions:
@@ -25,6 +26,24 @@ jobs:
           subprocess.run(["git", "remote", "add", "origin", "https://github.com/" + source["repository"] + ".git"], cwd=root, check=True)
           subprocess.run(["git", "fetch", "--no-tags", "--depth=1", "origin", source["commit"]], cwd=root, check=True)
           subprocess.run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=root, check=True)
-          subprocess.run(["git", "apply", "--check", str(pathlib.Path.cwd() / "patches/op9rt-nova.patch")], cwd=root, check=True)
-          print("Nova manual-hook patch applies cleanly to the pinned OnePlus 9RT kernel.")
+          project = pathlib.Path.cwd()
+          for src, dst in [
+              ("patches/susfs-v2.3.0/fs/susfs.c", "fs/susfs.c"),
+              ("patches/susfs-v2.3.0/include/linux/susfs.h", "include/linux/susfs.h"),
+              ("patches/susfs-v2.3.0/include/linux/susfs_def.h", "include/linux/susfs_def.h"),
+          ]:
+              target = root / dst
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes((project / src).read_bytes())
+          for patch in [
+              "patches/susfs-v2.3.0/core-build.patch",
+              "patches/susfs-v2.3.0/kernel-5.4-fs.patch",
+              "patches/susfs-v2.3.0/kernel-5.4-mm-security.patch",
+              "patches/op9rt-nova.patch",
+          ]:
+              print("Checking and applying", patch)
+              patch_path = project / patch
+              subprocess.run(["git", "apply", "--check", str(patch_path)], cwd=root, check=True)
+              subprocess.run(["git", "apply", str(patch_path)], cwd=root, check=True)
+          print("SUSFS v2.3.0 and Nova manual-hook patches apply cleanly to the pinned OnePlus 9RT kernel.")
           PY
