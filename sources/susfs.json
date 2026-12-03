@@ -1,0 +1,28 @@
+{
+  "name": "SUSFS",
+  "version": "v2.3.0",
+  "compatibility_reference": {
+    "repository": "engstk/op9",
+    "kernel_version": "5.4.302",
+    "commits": {
+      "core_sources": "fc8563b31786129a516311656d15e079e2909f0d",
+      "filesystem_hooks": "b5b7573515f646acd1fc223e34569969e963d539",
+      "mm_kernel_security_hooks": "5a432291ace34eb77b60dc2daf719b4e0dfd4deb",
+      "kernelsu_glue": "eacf57fe98d544fe80b943684de65014cbbee529"
+    }
+  },
+  "target": {
+    "repository": "OnePlusOSS/android_kernel_oneplus_sm8350",
+    "commit": "21e927b4f4c13414a8bfc8d9b8ed20a1cdc2efa0",
+    "kernel_version": "5.4.254",
+    "device": "oneplus-9rt"
+  },
+  "status": "reference_only",
+  "notes": [
+    "The susfs4ksu kernel-5.4 branch is v1.5.5 and does not provide the SUS_MAP and newer control APIs required by this SukiSU Nova builtin source.",
+    "The pinned engstk/op9 commits contain a SUSFS v2.3.0 port for Linux 5.4.302 and are used as a compatibility reference, not as a drop-in patch.",
+    "The 5.4.302 changes must be reviewed and rebased against the pinned OnePlus 9RT 5.4.254 source before being enabled.",
+    "The KernelSU glue commit is for KernelSU-Next, not SukiSU Nova; do not cherry-pick it into the Nova driver.",
+    "The Nova manual Hook integration remains a separate patch and must use the signatures from the pinned Nova source."
+  ]
+}
