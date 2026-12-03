@@ -341,7 +341,7 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
     run(*options, "-j" + str(os.cpu_count() or 2), "Image", env=env)
     actual_release = (output / "include/config/kernel.release").read_text().strip()
     if actual_release != release:
-        raise ValueError("Compiled kernel release differs from the requested daxiaamu release")
+        raise ValueError("Compiled kernel release differs from the registered stock release")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
             summary.write("Kernel release: `" + actual_release + "`\n\n")
