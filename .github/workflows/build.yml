@@ -64,8 +64,16 @@ jobs:
           import sys
           sys.path.insert(0, str(project / "scripts"))
           from nova_hooks import apply as apply_nova_hooks
+          from nova_compat import apply as apply_nova_compat
           apply_nova_hooks(root)
-          print("All SUSFS and Nova patches apply cleanly.", flush=True)
+          nova = profile["sukisu_nova"]
+          nova_root = pathlib.Path(".nova-check")
+          subprocess.run(["git", "init", "--quiet", str(nova_root)], check=True)
+          subprocess.run(["git", "remote", "add", "origin", "https://github.com/" + nova["repository"] + ".git"], cwd=nova_root, check=True)
+          subprocess.run(["git", "fetch", "--no-tags", "--depth=1", "origin", nova["commit"]], cwd=nova_root, check=True)
+          subprocess.run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=nova_root, check=True)
+          apply_nova_compat(nova_root / "kernel")
+          print("All SUSFS and Nova patches and Linux 5.4 compatibility checks passed.", flush=True)
           PY
   compile:
     needs: patch-check
