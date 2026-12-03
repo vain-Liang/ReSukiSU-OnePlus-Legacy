@@ -1,25 +1,22 @@
-"""Project release branding without relaxing module ABI or signature checks."""
+"""Keep the compiled kernel release identical to the registered stock release."""
 import re
 
-SUFFIX = "-daxiaamu"
+SUFFIX = ""
 
 
 def branded_release(stock):
     if not isinstance(stock, str) or not re.fullmatch(r"[A-Za-z0-9._+-]+", stock):
         raise ValueError("Invalid stock kernel release")
-    release = stock + SUFFIX
-    if len(release.encode()) > 64:
-        raise ValueError("Branded kernel release exceeds the UTS limit")
-    return release
+    if len(stock.encode()) > 64:
+        raise ValueError("Stock kernel release exceeds the UTS limit")
+    return stock
 
 
 def validate_release(manifest, stock, config):
     actual = manifest.get("kernel_release")
-    if actual == stock and not manifest.get("kernel_release_suffix"):
-        return  # Existing release artifacts retain their original version.
-    if (actual != branded_release(stock)
+    if (actual != stock
             or manifest.get("stock_kernel_release") != stock
-            or manifest.get("kernel_release_suffix") != SUFFIX):
-        raise ValueError("Kernel release differs from the registered stock release and project suffix")
+            or manifest.get("kernel_release_suffix", "") != ""):
+        raise ValueError("Kernel release differs from the registered stock kernel release")
     if "CONFIG_MODVERSIONS=y" not in config.read_text().splitlines():
-        raise ValueError("Branded kernel requires CONFIG_MODVERSIONS for stock modules")
+        raise ValueError("Stock kernel release requires CONFIG_MODVERSIONS")
