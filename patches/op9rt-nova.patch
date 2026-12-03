@@ -87,7 +87,11 @@ diff --git a/kernel/sys.c b/kernel/sys.c
 +#endif
  
  	kruid = make_kuid(ns, ruid);
-@@ -683,1 +687,6 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+@@ -679,5 +683,10 @@ long __sys_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+ 	retval = security_task_fix_setuid(new, old, LSM_SETID_RES);
+ 	if (retval < 0)
+ 		goto error;
+ 
 -	return commit_creds(new);
 +	retval = commit_creds(new);
 +#ifdef CONFIG_KSU_SUSFS
