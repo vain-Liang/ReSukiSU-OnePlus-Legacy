@@ -233,10 +233,11 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
             "CONFIG_KSU_SUSFS_SUS_MOUNT=y",
             "CONFIG_KSU_SUSFS_SUS_KSTAT=y",
             "CONFIG_KSU_SUSFS_SUS_MAP=y",
-            "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y",
         ]
         if "CONFIG_KSU_MANUAL_HOOK=y" in final_config.splitlines():
             raise RuntimeError("Legacy CONFIG_KSU_MANUAL_HOOK must not be enabled for SukiSU Nova builtin")
+        if "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" in final_config.splitlines():
+            raise RuntimeError("SUSFS v2.3.0 reference core does not implement the Nova priority UID filter API")
     else:
         required.append("CONFIG_KSU_MANUAL_HOOK=y")
     for option in required:
