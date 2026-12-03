@@ -91,11 +91,11 @@ jobs:
           PY
   compile:
     needs: patch-check
-    if: always() && github.event_name == 'workflow_dispatch' && (needs.patch-check.result == 'success' || needs.patch-check.result == 'skipped')
+    if: always() && ((github.event_name == 'workflow_dispatch' && (needs.patch-check.result == 'success' || needs.patch-check.result == 'skipped')) || (github.event_name == 'push' && needs.patch-check.result == 'success'))
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
-      ROM: ${{ inputs.os }}
+      ROM: ${{ inputs.os || 'coloros' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Resolve model from branch
@@ -120,7 +120,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang-14 llvm-14 lld-14 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi build-essential bc bison flex libssl-dev libelf-dev libtinfo5 protobuf-c-compiler libprotobuf-c-dev dwarves python3
           echo "/usr/lib/llvm-14/bin" >> "$GITHUB_PATH"
-      - name: Compile latest ReSukiSU with daxiaamu kernel suffix
+      - name: Compile selected Root solution with daxiaamu kernel suffix
         run: python3 scripts/build.py --device "$DEVICE" --os "$ROM" ${{ inputs.diagnostics_only && '--diagnostics-only' || '' }}
       - name: Upload experimental kernel and provenance
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
