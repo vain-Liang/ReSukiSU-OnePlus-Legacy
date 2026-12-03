@@ -47,12 +47,10 @@ diff --git a/fs/open.c b/fs/open.c
 diff --git a/fs/stat.c b/fs/stat.c
 --- a/fs/stat.c
 +++ b/fs/stat.c
-@@ -20,2 +20,4 @@
+@@ -22,1 +22,2 @@
  #include <asm/unistd.h>
- 
 +#include "internal.h"
-+
-@@ -174,6 +176,10 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+@@ -223,6 +224,15 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
  {
  	struct path path;
 +	struct filename *name;
@@ -83,7 +81,7 @@ diff --git a/fs/stat.c b/fs/stat.c
 diff --git a/fs/read_write.c b/fs/read_write.c
 --- a/fs/read_write.c
 +++ b/fs/read_write.c
-@@ -462,6 +462,10 @@ ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
+@@ -447,6 +447,10 @@ ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
  {
  	ssize_t ret;
  
@@ -97,7 +95,7 @@ diff --git a/fs/read_write.c b/fs/read_write.c
 diff --git a/kernel/reboot.c b/kernel/reboot.c
 --- a/kernel/reboot.c
 +++ b/kernel/reboot.c
-@@ -313,7 +313,11 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
+@@ -315,7 +315,11 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
  	struct pid_namespace *pid_ns = task_active_pid_ns(current);
  	char buffer[256];
  	int ret = 0;
