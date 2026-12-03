@@ -1,6 +1,8 @@
 name: Build latest ReSukiSU
-run-name: "Build ${{ github.ref_name }} / ${{ inputs.os }} / ReSukiSU-daxiaamu"
+run-name: "Build ${{ github.ref_name }} / ${{ github.event.inputs.os || 'patch-check' }} / SukiSU-Nova"
 on:
+  push:
+    branches: [mt2110-sukisu-susfs]
   workflow_dispatch:
     inputs:
       os:
@@ -13,7 +15,46 @@ on:
 permissions:
   contents: read
 jobs:
+  patch-check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Check SUSFS and Nova patches against the pinned OnePlus kernel
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          profile = json.loads(pathlib.Path("devices/oneplus-9rt.json").read_text())
+          source = profile["kernel"]
+          root = pathlib.Path(".kernel-check")
+          subprocess.run(["git", "init", "--quiet", str(root)], check=True)
+          subprocess.run(["git", "remote", "add", "origin", "https://github.com/" + source["repository"] + ".git"], cwd=root, check=True)
+          subprocess.run(["git", "fetch", "--no-tags", "--depth=1", "origin", source["commit"]], cwd=root, check=True)
+          subprocess.run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=root, check=True)
+          project = pathlib.Path.cwd()
+          for src, dst in [
+              ("patches/susfs-v2.3.0/fs/susfs.c", "fs/susfs.c"),
+              ("patches/susfs-v2.3.0/include/linux/susfs.h", "include/linux/susfs.h"),
+              ("patches/susfs-v2.3.0/include/linux/susfs_def.h", "include/linux/susfs_def.h"),
+          ]:
+              target = root / dst
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes((project / src).read_bytes())
+          for patch in [
+              "patches/susfs-v2.3.0/core-build.patch",
+              "patches/susfs-v2.3.0/kernel-5.4-fs.patch",
+              "patches/susfs-v2.3.0/kernel-5.4-mm-security.patch",
+              "patches/op9rt-nova.patch",
+          ]:
+              print("Checking and applying", patch, flush=True)
+              patch_path = project / patch
+              subprocess.run(["git", "apply", "--check", str(patch_path)], cwd=root, check=True)
+              subprocess.run(["git", "apply", str(patch_path)], cwd=root, check=True)
+          print("All SUSFS and Nova patches apply cleanly.", flush=True)
+          PY
   compile:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
