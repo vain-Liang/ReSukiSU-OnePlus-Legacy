@@ -141,7 +141,7 @@ jobs:
           if device != expected:
               raise SystemExit("Device selector does not match the selected device branch")
           with open(os.environ["GITHUB_ENV"], "a") as f:
-              f.write("DEVICE=" + device + "\\n")
+              f.write("DEVICE=" + device + "\n")
           PY
       - name: Download first independent build
         uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
