@@ -169,27 +169,21 @@ jobs:
           PY
           tools/payload_dumper --version
       - name: Download registered official OTA archive
-        env:
-          DEVICE: ${{ env.DEVICE }}
         run: |
           set -euo pipefail
-          mkdir -p ".work/stock/$DEVICE/$ROM"
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          profile = json.loads(Path("devices/oneplus-9rt.json").read_text())["firmware"][os.environ["ROM"]]
-          url = profile.get("source_url", "")
-          if not url.startswith("https://"):
-              raise SystemExit("Registered official OTA URL must use HTTPS")
-          with open(os.environ["GITHUB_ENV"], "a") as env:
-              env.write("OTA_URL=" + url + "\\n")
-              env.write("OTA_ARCHIVE=.work/stock/" + os.environ["DEVICE"] + "/" + os.environ["ROM"] + "/official-ota.zip\\n")
-          PY
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 \\
-            --connect-timeout 30 --max-time 7200 --http1.1 \\
-            --user-agent "Mozilla/5.0 (compatible; ReSukiSU-OTA/1.0)" \\
+          OTA_URL="$(python3 -c 'import json; print(json.load(open("devices/oneplus-9rt.json"))["firmware"][ "'"$ROM"'" ]["source_url"])')"
+          case "$OTA_URL" in https://*) ;; *) echo "Registered official OTA URL must use HTTPS" >&2; exit 1 ;; esac
+          OTA_ARCHIVE=".work/stock/$DEVICE/$ROM/official-ota.zip"
+          mkdir -p "$(dirname "$OTA_ARCHIVE")"
+          {
+            echo "OTA_URL=$OTA_URL"
+            echo "OTA_ARCHIVE=$OTA_ARCHIVE"
+          } >> "$GITHUB_ENV"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 30 --max-time 7200 --http1.1 \
+            --user-agent "Mozilla/5.0 (compatible; ReSukiSU-OTA/1.0)" \
             --output "$OTA_ARCHIVE" "$OTA_URL"
-          python3 - <<'PY'
+          OTA_URL="$OTA_URL" OTA_ARCHIVE="$OTA_ARCHIVE" python3 - <<'PY'
           import hashlib, json, os, zipfile
           from pathlib import Path
           archive = Path(os.environ["OTA_ARCHIVE"])
@@ -208,7 +202,7 @@ jobs:
               "zip_valid": True
           }
           report_path = archive.parent / "ota-download-report.json"
-          report_path.write_text(json.dumps(report, indent=2) + "\\n")
+          report_path.write_text(json.dumps(report, indent=2) + "\n")
           print(json.dumps(report, indent=2))
           PY
       - name: Extract and verify stock boot from downloaded official OTA
