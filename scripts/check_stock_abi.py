@@ -12,6 +12,7 @@ import urllib.request
 import zipfile
 from check_module_abi import compare
 from project import ROOT, device, save, sha256
+from kernel_release import validate_release
 
 def download(url, destination, expected):
     parsed = urllib.parse.urlparse(url)
@@ -26,6 +27,9 @@ def download(url, destination, expected):
             digest.update(chunk)
             out.write(chunk)
     actual = digest.hexdigest()
+    if destination.stat().st_size != 201326592:
+        destination.unlink(missing_ok=True)
+        raise ValueError("Downloaded stock boot size differs from the registered 201326592-byte image")
     if actual != expected:
         destination.unlink(missing_ok=True)
         raise ValueError("Downloaded stock boot SHA-256 does not match the registered firmware profile: " + actual)
@@ -39,6 +43,7 @@ def check(device_name, os_name, url, built):
         raise ValueError("Built artifact target does not match stock ABI target")
     if not manifest.get("compile_verified"):
         raise ValueError("Kernel build is not marked compile_verified")
+    validate_release(manifest, profile["kernel_release"], built / "kernel.config")
     if sha256(built / "Image") != manifest.get("image_sha256"):
         raise ValueError("Built Image hash does not match build metadata")
 
