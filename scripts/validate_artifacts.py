@@ -80,12 +80,10 @@ def validate(directory):
           "Image SHA-256 matches build.json")
     check("hash:kernel.config", manifest.get("config_sha256") == sha256(root / "kernel.config"),
           "kernel.config SHA-256 matches build.json")
-    if manifest.get("module_symvers_sha256"):
-        check("hash:Module.symvers", manifest["module_symvers_sha256"] == sha256(root / "Module.symvers"),
-              "Module.symvers SHA-256 matches build.json")
-    if manifest.get("system_map_sha256"):
-        check("hash:System.map", manifest["system_map_sha256"] == sha256(root / "System.map"),
-              "System.map SHA-256 matches build.json")
+    check("hash:Module.symvers", manifest.get("module_symvers_sha256") == sha256(root / "Module.symvers"),
+          "Module.symvers SHA-256 matches build.json")
+    check("hash:System.map", manifest.get("system_map_sha256") == sha256(root / "System.map"),
+          "System.map SHA-256 matches build.json")
 
     image_size = (root / "Image").stat().st_size
     check("image:size", image_size > 1024 * 1024, str(image_size))
