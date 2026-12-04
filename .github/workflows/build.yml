@@ -12,6 +12,10 @@ on:
       diagnostics_only:
         type: boolean
         default: false
+      stock_boot_url:
+        description: "Optional HTTPS URL to the exact registered stock boot.img (SHA-256 is enforced)"
+        type: string
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -76,6 +80,10 @@ jobs:
           print("All SUSFS and Nova patches and Linux 5.4 compatibility checks passed.", flush=True)
           PY
   compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2]
     needs: patch-check
     if: always() && ((github.event_name == 'workflow_dispatch' && (needs.patch-check.result == 'success' || needs.patch-check.result == 'skipped')) || (github.event_name == 'push' && needs.patch-check.result == 'success'))
     runs-on: ubuntu-22.04
@@ -106,11 +114,49 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang-14 llvm-14 lld-14 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi build-essential bc bison flex libssl-dev libelf-dev libtinfo5 protobuf-c-compiler libprotobuf-c-dev dwarves python3
           echo "/usr/lib/llvm-14/bin" >> "$GITHUB_PATH"
-      - name: Compile selected Root solution with stock kernel release
+      - name: Compile selected Root solution with deterministic build environment (replica ${{ matrix.replica }})
         run: python3 scripts/build.py --device "$DEVICE" --os "$ROM" ${{ inputs.diagnostics_only && '--diagnostics-only' || '' }}
+      - name: Check original stock export ABI
+        if: ${{ matrix.replica == 1 && inputs.stock_boot_url != '' && !inputs.diagnostics_only }}
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-cache-dir vmlinux-to-elf==1.3.6
+          python3 scripts/check_stock_abi.py --device "$DEVICE" --os "$ROM" --stock-boot-url "${{ inputs.stock_boot_url }}" --built-dir "out/$DEVICE/$ROM"
       - name: Upload experimental kernel and provenance
+        if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: experimental-${{ env.DEVICE }}-${{ env.ROM }}-${{ github.run_number }}
+          name: kernel-build-${{ matrix.replica }}
           path: out/${{ env.DEVICE }}/${{ env.ROM }}/
+          if-no-files-found: error
+
+  reproducibility:
+    needs: compile
+    if: always() && needs.compile.result == 'success'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Download independent build artifacts
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: kernel-build-1
+          path: artifacts/first
+      - name: Download second independent build artifacts
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: kernel-build-2
+          path: artifacts/second
+      - name: Compare reproducible build outputs
+        id: compare
+        run: |
+          set +e
+          python3 scripts/compare_builds.py --first artifacts/first --second artifacts/second --report out/reproducibility-report.json
+          result=$?
+          cat out/reproducibility-report.json
+          exit $result
+      - name: Upload reproducibility report
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: reproducibility-report
+          path: out/reproducibility-report.json
           if-no-files-found: error
