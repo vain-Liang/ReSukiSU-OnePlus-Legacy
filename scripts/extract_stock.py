@@ -30,8 +30,10 @@ def extract(name, rom, source=None, dumper=None, source_url=None):
     expected = profile.get("stock_boot_sha256")
     if not expected or not profile.get("stock_boot_size"):
         raise ValueError("No verified stock boot registered for this model and OS")
+    if source is None and source_url is None:
+        source_url = profile.get("source_url")
     if bool(source) == bool(source_url):
-        raise ValueError("Specify exactly one of --rom or --source-url")
+        raise ValueError("Specify either --rom or --source-url (or use the registered OTA URL)")
     if dumper is None:
         raise ValueError("A pinned payload-dumper executable is required")
     dumper = dumper.resolve(strict=True)
@@ -100,7 +102,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", required=True, choices=list(PATCHES))
     parser.add_argument("--os", required=True, choices=("coloros", "oxygenos"))
-    source = parser.add_mutually_exclusive_group(required=True)
+    source = parser.add_mutually_exclusive_group(required=False)
     source.add_argument("--rom", type=pathlib.Path)
     source.add_argument("--source-url")
     parser.add_argument("--dumper", required=True, type=pathlib.Path)
