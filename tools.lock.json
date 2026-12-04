@@ -18,5 +18,13 @@
     "commit": "659f7cadd7ec920e470bffbb799b031d4344c8d9",
     "directory": "clang-r383902b1",
     "version_string": "Android (6877366 based on r383902b1) clang version 11.0.2"
+  },
+  "payload_dumper": {
+    "release": "payload-dumper-rust-v0.8.3",
+    "repository": "rhythmcache/payload-dumper-rust",
+    "url": "https://github.com/rhythmcache/payload-dumper-rust/releases/download/payload-dumper-rust-v0.8.3/payload_dumper-linux-x86_64.zip",
+    "sha256": "b86545460b94b059ee12aa87d7ccb9ac12075e5b62aeea76091b398466a90f84",
+    "archive_member": "payload_dumper",
+    "platform": "linux-x86_64"
   }
 }
