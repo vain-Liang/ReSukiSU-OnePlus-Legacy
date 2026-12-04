@@ -56,7 +56,9 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
     for program in ("git", "make", "clang", "ld.lld", "aarch64-linux-gnu-gcc", "arm-linux-gnueabi-gcc"):
         if not shutil.which(program):
             raise RuntimeError("Missing build dependency: " + program)
-    work = ROOT / ".work" / (name + "-" + datetime.datetime.now().strftime("%Y%m%d%H%M%S"))
+    work = ROOT / ".work" / (name + "-" + rom)
+    if work.exists():
+        shutil.rmtree(work)
     work.mkdir(parents=True, exist_ok=False)
     source, output = work / "kernel" / ("msm-" + ".".join(data["kernel"]["version"].split(".")[:2])), work / "obj"
     checkout(data["kernel"]["repository"], data["kernel"]["commit"], source)
@@ -146,6 +148,11 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
             stream.write(addition)
     output.mkdir()
     env = dict(os.environ, ARCH="arm64", SUBARCH="arm64")
+    source_epoch = int(subprocess.check_output(["git", "show", "-s", "--format=%ct", "HEAD"], cwd=source, text=True).strip())
+    build_timestamp = datetime.datetime.fromtimestamp(source_epoch, datetime.timezone.utc).strftime("%a %b %d %H:%M:%S UTC %Y")
+    env.update({"SOURCE_DATE_EPOCH": str(source_epoch), "KBUILD_BUILD_TIMESTAMP": build_timestamp,
+                "KBUILD_BUILD_USER": "android-builder", "KBUILD_BUILD_HOST": "reproducible-build",
+                "KBUILD_BUILD_VERSION": "1"})
     native_features = {}
     if data["platform"] in ("sm8150", "sm8250"):
         # Android normally exports these variables to every recursive make.
@@ -369,10 +376,17 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
         "susfs": {"version": "v2.3.0", "reference": "engstk/op9", "core_commit": "fc8563b31786129a516311656d15e079e2909f0d"} if is_nova else None,
         "susfs_patch_sha256": [sha256(item) for item in susfs_patch_files], "susfs_disabled_features": ["priority_uid_filter (not implemented by the pinned v2.3.0 Linux 5.4 core)", "SELinux type/AVD registration (requires the newer SUSFS registration API; not present in v2.3.0)"] if is_nova else [],
         "compat_patch_sha256": sha256(compat_patch) if compat_patch.exists() else None, "stock_abi_header_sha256": sha256(stock_abi_header) if stock_abi_header else None, "vendor_patch_sha256": sha256(vendor_patch) if vendor_patch.exists() else None, "vendor": data["vendor"], "patch_sha256": sha256(patch), "image_sha256": sha256(image), "compiler": compiler, "compiler_lock": compiler_lock, "stock_protocol": protocol, "linker": subprocess.check_output([linker, "--version"], text=True).splitlines()[0], "native_features": native_features,
-        "module_trust": module_trust, "config_sha256": sha256(output / ".config"), "stock_config_supplied": stock_config, "config_translations": translations,
+        "module_trust": module_trust, "config_sha256": sha256(output / ".config"),
+        "module_symvers_sha256": sha256(dest / "Module.symvers") if (dest / "Module.symvers").is_file() else None,
+        "system_map_sha256": sha256(dest / "System.map") if (dest / "System.map").is_file() else None,
+        "stock_config_supplied": stock_config, "config_translations": translations,
         "linker_lock": linker_lock, "github_actions": actions, "compile_verified": True, "device_verified": False})
     verify_embedded(firmware, dest)
-    print("Compile complete; boot packaging and on-device checks remain.")
+    from validate_artifacts import validate as validate_artifacts
+    validation = validate_artifacts(dest)
+    if not validation["passed"]:
+        raise RuntimeError("Stage 3.1 artifact validation failed; see validation-report.json")
+    print("Compile and stage 3.1 artifact validation complete; stock ABI and on-device checks remain.")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
