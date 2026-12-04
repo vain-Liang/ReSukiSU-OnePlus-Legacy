@@ -171,7 +171,7 @@ jobs:
       - name: Download registered official OTA archive
         run: |
           set -euo pipefail
-          OTA_URL="$(python3 -c 'import json; print(json.load(open("devices/oneplus-9rt.json"))["firmware"][ "'"$ROM"'" ]["source_url"])')"
+          OTA_URL="$(ROM="$ROM" python3 -c 'import json, os; print(json.load(open("devices/oneplus-9rt.json"))["firmware"][os.environ["ROM"]]["source_url"])')"
           case "$OTA_URL" in https://*) ;; *) echo "Registered official OTA URL must use HTTPS" >&2; exit 1 ;; esac
           OTA_ARCHIVE=".work/stock/$DEVICE/$ROM/official-ota.zip"
           mkdir -p "$(dirname "$OTA_ARCHIVE")"
