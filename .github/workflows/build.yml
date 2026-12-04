@@ -168,9 +168,52 @@ jobs:
           target.chmod(0o755)
           PY
           tools/payload_dumper --version
-      - name: Extract and verify stock boot from registered official OTA
+      - name: Download registered official OTA archive
+        env:
+          DEVICE: ${{ env.DEVICE }}
         run: |
-          python3 scripts/extract_stock.py --device "$DEVICE" --os "$ROM" --dumper tools/payload_dumper
+          set -euo pipefail
+          mkdir -p ".work/stock/$DEVICE/$ROM"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          profile = json.loads(Path("devices/oneplus-9rt.json").read_text())["firmware"][os.environ["ROM"]]
+          url = profile.get("source_url", "")
+          if not url.startswith("https://"):
+              raise SystemExit("Registered official OTA URL must use HTTPS")
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("OTA_URL=" + url + "\\n")
+              env.write("OTA_ARCHIVE=.work/stock/" + os.environ["DEVICE"] + "/" + os.environ["ROM"] + "/official-ota.zip\\n")
+          PY
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 \\
+            --connect-timeout 30 --max-time 7200 --http1.1 \\
+            --user-agent "Mozilla/5.0 (compatible; ReSukiSU-OTA/1.0)" \\
+            --output "$OTA_ARCHIVE" "$OTA_URL"
+          python3 - <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+          archive = Path(os.environ["OTA_ARCHIVE"])
+          if not archive.is_file() or not zipfile.is_zipfile(archive):
+              raise SystemExit("Downloaded official OTA is not a complete ZIP archive")
+          digest = hashlib.sha256()
+          with archive.open("rb") as stream:
+              for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b""):
+                  digest.update(chunk)
+          report = {
+              "source": "registered_official_ota",
+              "source_url": os.environ["OTA_URL"].split("?", 1)[0],
+              "archive": str(archive),
+              "archive_size": archive.stat().st_size,
+              "archive_sha256": digest.hexdigest(),
+              "zip_valid": True
+          }
+          report_path = archive.parent / "ota-download-report.json"
+          report_path.write_text(json.dumps(report, indent=2) + "\\n")
+          print(json.dumps(report, indent=2))
+          PY
+      - name: Extract and verify stock boot from downloaded official OTA
+        run: |
+          python3 scripts/extract_stock.py --device "$DEVICE" --os "$ROM" --rom "$OTA_ARCHIVE" --dumper tools/payload_dumper
       - name: Check original stock export ABI
         run: |
           python3 -m pip install --disable-pip-version-check --no-cache-dir vmlinux-to-elf==1.3.6
@@ -182,6 +225,7 @@ jobs:
           name: stock-abi-report
           path: |
             .work/stock/${{ env.DEVICE }}/${{ env.ROM }}/extraction-report.json
+            .work/stock/${{ env.DEVICE }}/${{ env.ROM }}/ota-download-report.json
             out/${{ env.DEVICE }}/${{ env.ROM }}/abi-report.json
           if-no-files-found: warn
 
