@@ -118,9 +118,11 @@ jobs:
         run: python3 scripts/build.py --device "$DEVICE" --os "$ROM" ${{ inputs.diagnostics_only && '--diagnostics-only' || '' }}
       - name: Check original stock export ABI
         if: ${{ matrix.replica == 1 && inputs.stock_boot_url != '' && !inputs.diagnostics_only }}
+        env:
+          STOCK_BOOT_URL: ${{ inputs.stock_boot_url }}
         run: |
           python3 -m pip install --disable-pip-version-check --no-cache-dir vmlinux-to-elf==1.3.6
-          python3 scripts/check_stock_abi.py --device "$DEVICE" --os "$ROM" --stock-boot-url "${{ inputs.stock_boot_url }}" --built-dir "out/$DEVICE/$ROM"
+          python3 scripts/check_stock_abi.py --device "$DEVICE" --os "$ROM" --stock-boot-url "$STOCK_BOOT_URL" --built-dir "out/$DEVICE/$ROM"
       - name: Upload experimental kernel and provenance
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
