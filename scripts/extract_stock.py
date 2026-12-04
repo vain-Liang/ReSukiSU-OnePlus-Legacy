@@ -1,56 +1,108 @@
-"""Read a local/UNC official ROM without modifying it; write boot into .work."""
+"""Extract and verify the registered stock boot image from an official OTA."""
 import argparse
+import json
 import pathlib
 import shutil
+import subprocess
 import tempfile
 import zipfile
-from project import ROOT, PATCHES, device, run, sha256
 
-def extract(name, rom, source, dumper=None):
+from project import ROOT, PATCHES, device, run, sha256, save
+
+
+def _verify_boot(candidate, profile):
+    expected = profile["stock_boot_sha256"]
+    expected_size = profile["stock_boot_size"]
+    if not candidate.is_file():
+        raise ValueError("OTA extractor did not produce boot.img")
+    actual_size = candidate.stat().st_size
+    actual_hash = sha256(candidate)
+    if actual_size != expected_size:
+        raise ValueError(
+            f"Extracted boot size mismatch: expected {expected_size}, got {actual_size}"
+        )
+    if actual_hash != expected:
+        raise ValueError("Extracted boot SHA-256 does not match registered firmware: " + actual_hash)
+
+
+def extract(name, rom, source=None, dumper=None, source_url=None):
     profile = device(name)["firmware"][rom]
     expected = profile.get("stock_boot_sha256")
-    if not expected:
+    if not expected or not profile.get("stock_boot_size"):
         raise ValueError("No verified stock boot registered for this model and OS")
-    source = source.resolve(strict=True)
+    if bool(source) == bool(source_url):
+        raise ValueError("Specify exactly one of --rom or --source-url")
+    if dumper is None:
+        raise ValueError("A pinned payload-dumper executable is required")
+    dumper = dumper.resolve(strict=True)
+
     destination = ROOT / ".work" / "stock" / name / rom
     destination.mkdir(parents=True, exist_ok=True)
     result = destination / "boot.img"
     if result.exists():
-        if sha256(result) != expected:
-            raise ValueError("Existing boot differs from registered firmware; refusing overwrite")
-        return result
-    # Temporary output is local even when the source is on a read-only NAS.
-    with tempfile.TemporaryDirectory(dir=destination) as temporary:
+        try:
+            _verify_boot(result, profile)
+        except ValueError:
+            result.unlink()
+        else:
+            return result
+
+    with tempfile.TemporaryDirectory(prefix="stock-ota-", dir=destination) as temporary:
         work = pathlib.Path(temporary)
         candidate = work / "boot.img"
-        with zipfile.ZipFile(source, "r") as archive:
-            boot = [entry for entry in archive.infolist()
-                    if pathlib.PurePosixPath(entry.filename).name == "boot.img"]
-            payload = [entry for entry in archive.infolist()
-                       if pathlib.PurePosixPath(entry.filename).name == "payload.bin"]
-            if len(boot) == 1:
-                # Do not use extractall: write the one known partition to a fixed path.
-                with archive.open(boot[0], "r") as src, candidate.open("xb") as dst:
-                    shutil.copyfileobj(src, dst)
-            elif len(boot) > 1:
-                raise ValueError("Ambiguous ROM: more than one boot.img")
-            elif len(payload) != 1:
-                raise ValueError("ROM contains neither one boot.img nor one payload.bin")
-        if not candidate.exists():
-            if dumper is None:
-                raise ValueError("A payload ROM requires --dumper pointing to Payload_Dumper_C executable")
-            run(dumper.resolve(strict=True), "-p", "boot", "-o", work, source)
-        if sha256(candidate) != expected:
-            raise ValueError("Extracted boot is not the registered final firmware image")
+        if source_url:
+            if not source_url.startswith("https://"):
+                raise ValueError("Official OTA source URL must use HTTPS")
+            # payload-dumper-rust reads the ZIP/payload by HTTP range requests.
+            run(dumper, source_url, "-i", "boot", "-o", work)
+            produced = work / "boot.img"
+            if produced != candidate and produced.is_file():
+                shutil.copyfile(produced, candidate)
+        else:
+            source = pathlib.Path(source).resolve(strict=True)
+            with zipfile.ZipFile(source, "r") as archive:
+                boot = [entry for entry in archive.infolist()
+                        if pathlib.PurePosixPath(entry.filename).name == "boot.img"]
+                payload = [entry for entry in archive.infolist()
+                           if pathlib.PurePosixPath(entry.filename).name == "payload.bin"]
+                if len(boot) == 1:
+                    with archive.open(boot[0], "r") as src, candidate.open("xb") as dst:
+                        shutil.copyfileobj(src, dst)
+                elif len(boot) > 1:
+                    raise ValueError("Ambiguous ROM: more than one boot.img")
+                elif len(payload) == 1:
+                    run(dumper, source, "-i", "boot", "-o", work)
+                    produced = work / "boot.img"
+                    if produced.is_file() and produced != candidate:
+                        shutil.copyfile(produced, candidate)
+                else:
+                    raise ValueError("ROM contains neither one boot.img nor one payload.bin")
+
+        _verify_boot(candidate, profile)
         with candidate.open("rb") as src, result.open("xb") as dst:
             shutil.copyfileobj(src, dst)
+
+    report = {
+        "device": name,
+        "os": rom,
+        "firmware": profile["build_id"],
+        "source": "official_ota_url" if source_url else "local_ota_zip",
+        "source_url": source_url.split("?", 1)[0] if source_url else None,
+        "stock_boot_size": result.stat().st_size,
+        "stock_boot_sha256": sha256(result),
+        "verified_against_device_profile": True,
+    }
+    save(destination / "extraction-report.json", report)
     return result
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", required=True, choices=list(PATCHES))
     parser.add_argument("--os", required=True, choices=("coloros", "oxygenos"))
-    parser.add_argument("--rom", required=True, type=pathlib.Path)
-    parser.add_argument("--dumper", type=pathlib.Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--rom", type=pathlib.Path)
+    source.add_argument("--source-url")
+    parser.add_argument("--dumper", required=True, type=pathlib.Path)
     args = parser.parse_args()
-    print(extract(args.device, args.os, args.rom, args.dumper))
+    print(extract(args.device, args.os, args.rom, args.dumper, args.source_url))
