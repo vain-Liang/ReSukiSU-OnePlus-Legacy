@@ -8,7 +8,9 @@ ARTIFACTS = ("Image", "Module.symvers", "System.map", "kernel.config")
 IDENTITY_FIELDS = ("device", "os", "firmware", "kernel_release", "kernel", "vendor",
                    "root_solution", "root_source", "sukisu_nova", "susfs",
                    "susfs_patch_sha256", "compat_patch_sha256", "vendor_patch_sha256",
-                   "patch_sha256", "compiler_lock", "config_sha256")
+                   "patch_sha256", "compiler", "compiler_lock", "linker", "linker_lock",
+                   "native_features", "stock_protocol", "module_trust", "config_translations",
+                   "stock_config_supplied", "stock_abi_header_sha256", "config_sha256")
 
 def compare(first, second, report_path):
     a, b = first.resolve(), second.resolve()
