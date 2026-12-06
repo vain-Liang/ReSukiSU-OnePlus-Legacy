@@ -30,7 +30,7 @@
       "build_id": "MT2110_14.0.0.2701(CN01)",
       "stock_boot_sha256": "de99e78b4152394b0c9f67101ba59d06be6e4e36b1addf553fadd94b372fc388",
       "stock_boot_size": 201326592,
-      "source_url": "https://gauss-componentotacostmanual-cn.allawnfs.com/remove-d679ffcc4c2d4644f38c2459ff49fb4d/component-ota/25/11/26/6be289280a1648449c16eb13dbd6eeb0.zip",
+      "source_url": "https://component-ota-afs.coloros.com/component-ota/25/11/26/6be289280a1648449c16eb13dbd6eeb0.zip",
       "config": "configs/stock/oneplus-9rt/coloros.config",
       "config_sha256": "0d9b5d98056ffaf73d1149599f34e677e499185fe3fe9dc87199591143c2d74e",
       "kernel_release": "5.4.254-qgki-gac311b3399ae",
