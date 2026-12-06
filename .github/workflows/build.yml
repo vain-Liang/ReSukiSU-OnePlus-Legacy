@@ -148,66 +148,77 @@ jobs:
         with:
           name: kernel-build-1
           path: out/${{ env.DEVICE }}/${{ env.ROM }}
-      - name: Install pinned OTA payload dumper
-        run: |
-          python3 - <<'PY'
-          import hashlib, json, pathlib, urllib.request, zipfile
-          lock = json.loads(pathlib.Path("tools.lock.json").read_text())["payload_dumper"]
-          archive = pathlib.Path("/tmp/payload-dumper.zip")
-          urllib.request.urlretrieve(lock["url"], archive)
-          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-          if digest != lock["sha256"]:
-              raise SystemExit("Pinned payload-dumper archive SHA-256 mismatch: " + digest)
-          with zipfile.ZipFile(archive) as z:
-              matches = [n for n in z.namelist() if pathlib.PurePosixPath(n).name == lock["archive_member"]]
-              if len(matches) != 1:
-                  raise SystemExit("Expected exactly one pinned payload-dumper executable")
-              target = pathlib.Path("tools/payload_dumper")
-              target.parent.mkdir(parents=True, exist_ok=True)
-              target.write_bytes(z.read(matches[0]))
-          target.chmod(0o755)
-          PY
-          tools/payload_dumper --version
-      - name: Download registered official OTA archive
+      - name: Prepare stock boot cache directory
+        run: mkdir -p ".work/stock/$DEVICE/$ROM"
+      - name: Restore verified stock boot from Actions cache
+        id: stock-boot-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .work/stock/${{ env.DEVICE }}/${{ env.ROM }}/boot.img
+          key: stock-boot-${{ env.DEVICE }}-${{ env.ROM }}-${{ fromJSON('{"coloros":"de99e78b4152394b0c9f67101ba59d06be6e4e36b1addf553fadd94b372fc388","oxygenos":"26532c900deefa13e236e5302c0bf5dadcc504e2d64d77504fddec1e8a20b13d"}')[env.ROM] }}
+      - name: Download stock boot from private Cloudflare R2 URL on cache miss
+        if: steps.stock-boot-cache.outputs.cache-hit != 'true'
+        env:
+          STOCK_BOOT_R2_URL: ${{ secrets.STOCK_BOOT_R2_URL }}
         run: |
           set -euo pipefail
-          OTA_URL="$(ROM="$ROM" python3 -c 'import json, os; print(json.load(open("devices/oneplus-9rt.json"))["firmware"][os.environ["ROM"]]["source_url"])')"
-          case "$OTA_URL" in https://*) ;; *) echo "Registered official OTA URL must use HTTPS" >&2; exit 1 ;; esac
-          OTA_ARCHIVE=".work/stock/$DEVICE/$ROM/official-ota.zip"
-          mkdir -p "$(dirname "$OTA_ARCHIVE")"
-          {
-            echo "OTA_URL=$OTA_URL"
-            echo "OTA_ARCHIVE=$OTA_ARCHIVE"
-          } >> "$GITHUB_ENV"
-          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 \
-            --connect-timeout 30 --max-time 7200 --http1.1 \
-            --user-agent "Mozilla/5.0 (compatible; ReSukiSU-OTA/1.0)" \
-            --output "$OTA_ARCHIVE" "$OTA_URL"
-          OTA_URL="$OTA_URL" OTA_ARCHIVE="$OTA_ARCHIVE" python3 - <<'PY'
-          import hashlib, json, os, zipfile
+          if [ -z "${STOCK_BOOT_R2_URL:-}" ]; then
+            echo "Required Actions secret STOCK_BOOT_R2_URL is not configured." >&2
+            exit 1
+          fi
+          echo "::add-mask::$STOCK_BOOT_R2_URL"
+          destination=".work/stock/$DEVICE/$ROM/boot.img"
+          error_file="$(mktemp)"
+          trap 'rm -f "$error_file"' EXIT
+          if ! curl --fail --silent --show-error --location --retry 4 --retry-all-errors \
+            --retry-delay 3 --connect-timeout 30 --max-time 600 \
+            --output "$destination" "$STOCK_BOOT_R2_URL" 2>"$error_file"; then
+            rm -f "$destination"
+            echo "Cloudflare R2 stock boot download failed (URL intentionally redacted)." >&2
+            exit 1
+          fi
+      - name: Verify stock boot and write source report
+        env:
+          CACHE_HIT: ${{ steps.stock-boot-cache.outputs.cache-hit }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
           from pathlib import Path
-          archive = Path(os.environ["OTA_ARCHIVE"])
-          if not archive.is_file() or not zipfile.is_zipfile(archive):
-              raise SystemExit("Downloaded official OTA is not a complete ZIP archive")
+          device = json.loads(Path("device.json").read_text())["device"]
+          rom = os.environ["ROM"]
+          profile = json.loads(Path("devices/oneplus-9rt.json").read_text())["firmware"][rom]
+          boot = Path(".work/stock") / device / rom / "boot.img"
+          if not boot.is_file():
+              raise SystemExit("Stock boot image is missing after cache/download")
           digest = hashlib.sha256()
-          with archive.open("rb") as stream:
+          with boot.open("rb") as stream:
               for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b""):
                   digest.update(chunk)
+          actual = digest.hexdigest()
+          size = boot.stat().st_size
+          if size != profile["stock_boot_size"]:
+              raise SystemExit(f"Stock boot size mismatch: expected {profile['stock_boot_size']}, got {size}")
+          if actual != profile["stock_boot_sha256"]:
+              raise SystemExit("Stock boot SHA-256 does not match registered firmware profile")
           report = {
-              "source": "registered_official_ota",
-              "source_url": os.environ["OTA_URL"].split("?", 1)[0],
-              "archive": str(archive),
-              "archive_size": archive.stat().st_size,
-              "archive_sha256": digest.hexdigest(),
-              "zip_valid": True
+              "device": device,
+              "os": rom,
+              "firmware": profile["build_id"],
+              "source": "actions_cache" if os.environ.get("CACHE_HIT") == "true" else "cloudflare_r2",
+              "stock_boot_size": size,
+              "stock_boot_sha256": actual,
+              "verified_against_device_profile": True
           }
-          report_path = archive.parent / "ota-download-report.json"
-          report_path.write_text(json.dumps(report, indent=2) + "\n")
+          path = boot.parent / "stock-boot-source-report.json"
+          path.write_text(json.dumps(report, indent=2) + "\n")
           print(json.dumps(report, indent=2))
           PY
-      - name: Extract and verify stock boot from downloaded official OTA
-        run: |
-          python3 scripts/extract_stock.py --device "$DEVICE" --os "$ROM" --rom "$OTA_ARCHIVE" --dumper tools/payload_dumper
+      - name: Save verified stock boot to Actions cache
+        if: steps.stock-boot-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .work/stock/${{ env.DEVICE }}/${{ env.ROM }}/boot.img
+          key: stock-boot-${{ env.DEVICE }}-${{ env.ROM }}-${{ fromJSON('{"coloros":"de99e78b4152394b0c9f67101ba59d06be6e4e36b1addf553fadd94b372fc388","oxygenos":"26532c900deefa13e236e5302c0bf5dadcc504e2d64d77504fddec1e8a20b13d"}')[env.ROM] }}
       - name: Check original stock export ABI
         run: |
           python3 -m pip install --disable-pip-version-check --no-cache-dir vmlinux-to-elf==1.3.6
@@ -218,8 +229,7 @@ jobs:
         with:
           name: stock-abi-report
           path: |
-            .work/stock/${{ env.DEVICE }}/${{ env.ROM }}/extraction-report.json
-            .work/stock/${{ env.DEVICE }}/${{ env.ROM }}/ota-download-report.json
+            .work/stock/${{ env.DEVICE }}/${{ env.ROM }}/stock-boot-source-report.json
             out/${{ env.DEVICE }}/${{ env.ROM }}/abi-report.json
           if-no-files-found: warn
 
