@@ -28,7 +28,7 @@ def checkout(repo, commit, dest, shallow=True):
     if actual != commit:
         raise ValueError("Source commit mismatch")
 
-def build(name, config=None, rom='coloros', diagnostics_only=False):
+def build(name, config=None, rom='coloros', diagnostics_only=False, abi_type_diagnostics=False):
     if os.name != "posix":
         raise RuntimeError("Build on Linux (GitHub Actions or WSL)")
     data = device(name)
@@ -89,7 +89,16 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
             target.symlink_to(os.readlink(item))
         else:
             shutil.copyfile(item, target)
-    susfs_patch_files = []
+    baseline_source = None
+    if abi_type_diagnostics:
+        if name != "oneplus-9rt" or not stock_config:
+            raise RuntimeError("ABI type diagnostics require the registered OnePlus 9RT stock config")
+        baseline_source = source.with_name(source.name + "-stock-baseline")
+        if baseline_source.exists():
+            shutil.rmtree(baseline_source)
+        shutil.copytree(source, baseline_source, symlinks=True,
+                        ignore=shutil.ignore_patterns(".git", ".repo"))
+        print("Captured pristine kernel + vendor-overlay baseline:", baseline_source, flush=True)
     susfs_patch_files = []
     if is_nova:
         for relative in (
@@ -178,6 +187,8 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
         if not release.startswith(data["kernel"]["version"]):
             raise RuntimeError("Stock kernel version differs from source baseline")
         (source / ".scmversion").write_text("", encoding="utf-8")
+        if baseline_source is not None:
+            (baseline_source / ".scmversion").write_text("", encoding="utf-8")
 
     options = ["make", "-C", str(source), "O=" + str(output), "ARCH=arm64",
                "CC=clang", "LD=" + linker, "AR=llvm-ar", "NM=llvm-nm",
@@ -272,6 +283,42 @@ def build(name, config=None, rom='coloros', diagnostics_only=False):
     for option in required:
         if option not in final_config.splitlines():
             raise RuntimeError("Kconfig dropped required option: " + option)
+    if abi_type_diagnostics:
+        from abi_type_diagnostics import capture
+        diagnostic_root = ROOT / "out" / name / rom / "abi-type-diagnostics"
+        if diagnostic_root.exists():
+            shutil.rmtree(diagnostic_root)
+        diagnostic_root.mkdir(parents=True)
+        baseline_output = work / "obj-stock-baseline"
+        baseline_output.mkdir()
+        shutil.copyfile(config, baseline_output / ".config")
+        baseline_options = list(options)
+        baseline_options[baseline_options.index("-C") + 1] = str(baseline_source)
+        baseline_options = [
+            ("O=" + str(baseline_output)) if item.startswith("O=") else item
+            for item in baseline_options
+        ]
+        run(*baseline_options, "olddefconfig", env=env)
+        capture("stock", baseline_source, baseline_output, baseline_options, env,
+                diagnostic_root / "stock")
+        capture("patched", source, output, options, env, diagnostic_root / "patched")
+        report = {
+            "device": name, "os": rom, "kernel": data["kernel"], "vendor": data["vendor"],
+            "stock_config_sha256": sha256(config), "compiler_lock": compiler_lock,
+            "target_translation_unit": "fs/statfs.c",
+            "symbols": ["vfs_get_fsid", "vfs_statfs"],
+            "artifacts": {
+                label: {
+                    "genksyms_input_sha256": sha256(diagnostic_root / label / "fs/statfs.genksyms.i"),
+                    "symtypes_sha256": sha256(diagnostic_root / label / "fs/statfs.symtypes"),
+                    "config_sha256": sha256(diagnostic_root / label / "kernel.config")
+                } for label in ("stock", "patched")
+            },
+            "compile_verified": False, "device_verified": False
+        }
+        save(diagnostic_root / "diagnostic.json", report)
+        print("Stock and patched fs/statfs genksyms diagnostics captured; no kernel image produced.")
+        return
     if data["platform"] == "sm8150" and diagnostics_only:
         # Use the exporting translation units: a declaration in another .i file
         # may see incomplete types and produce a different genksyms graph.
@@ -394,5 +441,9 @@ if __name__ == "__main__":
     parser.add_argument("--os", choices=("coloros", "oxygenos"), default="coloros")
     parser.add_argument("--config", type=pathlib.Path, help="Uncompressed config from the matching stock kernel")
     parser.add_argument("--diagnostics-only", action="store_true")
+    parser.add_argument("--abi-type-diagnostics", action="store_true",
+                        help="Capture stock and patched fs/statfs genksyms inputs and symtypes")
     args = parser.parse_args()
-    build(args.device, args.config, args.os, args.diagnostics_only)
+    if args.diagnostics_only and args.abi_type_diagnostics:
+        parser.error("--diagnostics-only and --abi-type-diagnostics are separate modes")
+    build(args.device, args.config, args.os, args.diagnostics_only, args.abi_type_diagnostics)
