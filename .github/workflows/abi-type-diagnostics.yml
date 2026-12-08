@@ -1,0 +1,41 @@
+name: OnePlus 9RT ABI type diagnostics
+run-name: "ABI type diagnostics / ${{ inputs.os || 'coloros' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        type: choice
+        description: Stock firmware configuration
+        options: [coloros, oxygenos]
+        default: coloros
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  abi-type-diagnostics:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      ROM: ${{ inputs.os || 'coloros' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: mt2110-sukisu-susfs
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-14 llvm-14 lld-14 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi build-essential bc bison flex libssl-dev libelf-dev libtinfo5 protobuf-c-compiler libprotobuf-c-dev dwarves python3
+          echo "/usr/lib/llvm-14/bin" >> "$GITHUB_PATH"
+      - name: Generate stock and patched genksyms diagnostics
+        run: python3 scripts/build.py --device oneplus-9rt --os "$ROM" --abi-type-diagnostics
+      - name: Upload ABI type diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: abi-type-diagnostics-${{ env.ROM }}
+          path: out/oneplus-9rt/${{ env.ROM }}/abi-type-diagnostics/
+          if-no-files-found: error
+          retention-days: 30
